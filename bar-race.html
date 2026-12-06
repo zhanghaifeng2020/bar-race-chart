@@ -1,924 +1,1042 @@
-<!--
-	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=bar-race
--->
 <!DOCTYPE html>
-<html lang="en" style="height: 100%">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>动态条形图排名可视化工具</title>
   <style>
-    .container-wrapper {
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --line: #e3e5e8;
+      --text: #1f2328;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
       display: flex;
-      height: 100%;
       flex-direction: column;
-    }
-    #input-panel {
-      padding: 20px;
-      background-color: #f5f5f5;
-      border-top: 1px solid #ddd;
-      max-height: 40vh;
-      overflow-y: auto;
-      position: fixed;
-      bottom: 0;
-      width: 100%;
-      box-sizing: border-box;
-      z-index: 100;
-      box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
-    }
-    #container {
-      height: calc(100% - 40px);
-      width: 100%;
-      position: fixed;
-      top: 0;
-      z-index: 1;
-    }
-    .toggle-panel-btn {
-      position: fixed;
-      bottom: 40vh;
-      left: 20px;
-      z-index: 101;
-      padding: 8px 15px;
-      background-color: #555;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-    }
-    .toggle-panel-btn:hover {
-      background-color: #333;
-    }
-    .toggle-panel-btn.collapsed::after {
-      content: "▲ 显示数据面板";
-    }
-    .toggle-panel-btn.expanded::after {
-      content: "▼ 隐藏数据面板";
-    }
-    .input-group {
-      margin-bottom: 10px;
-    }
-    .input-group label {
-      display: block;
-      margin-bottom: 5px;
-      font-weight: bold;
-    }
-    .input-group input {
-      padding: 5px;
-      width: 100%;
-      box-sizing: border-box;
-    }
-    .button-group {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--bg);
     }
     button {
-      padding: 8px 15px;
-      background-color: #4CAF50;
-      color: white;
-      border: none;
+      font: inherit;
+      padding: 6px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
       cursor: pointer;
-      border-radius: 4px;
+      white-space: nowrap;
     }
-    button:hover {
-      background-color: #45a049;
-    }
-    button#stop-btn {
-      background-color: #f44336;
-    }
-    button#stop-btn:hover {
-      background-color: #d32f2f;
-    }
-    .secondary-btn {
-      background-color: #2196F3;
-    }
-    .secondary-btn:hover {
-      background-color: #0b7dda;
-    }
-    .data-btn {
-      background-color: #ff9800;
-    }
-    .data-btn:hover {
-      background-color: #e68a00;
-    }
-    .data-row {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 10px;
-      align-items: center;
-    }
-    .data-col {
-      flex: 1;
-    }
-    .data-row input {
+    button:hover { background: #f1f3f5; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.primary:hover { background: var(--primary-hover); }
+    button.danger { color: var(--danger); }
+    button.recording { background: var(--danger); border-color: var(--danger); color: #fff; }
+    input[type=text], input[type=number], textarea {
+      font: inherit;
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
       width: 100%;
     }
-    .time-label {
-      width: 100px;
-      font-weight: bold;
+    input:focus, textarea:focus { outline: 2px solid rgba(37, 99, 235, .25); border-color: var(--primary); }
+
+    /* 顶部播放栏 */
+    .topbar {
       display: flex;
       align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
     }
-    .remove-btn {
-      background-color: #f44336;
-      color: white;
-      border: none;
-      border-radius: 50%;
-      width: 24px;
-      height: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-weight: bold;
-      margin-left: 5px;
+    .topbar .brand { font-weight: 600; margin-right: 8px; }
+    .topbar .progress { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 8px; }
+    .topbar .progress input { flex: 1; }
+    .topbar .now { min-width: 90px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .main { flex: 1; display: flex; min-height: 0; }
+    .panel {
+      width: 440px;
+      flex-shrink: 0;
+      overflow-y: auto;
+      background: var(--card);
+      border-right: 1px solid var(--line);
+      padding: 14px 16px 24px;
     }
-    .remove-btn:hover {
-      background-color: #d32f2f;
+    body.panel-hidden .panel { display: none; }
+    .stage { flex: 1; min-width: 0; display: flex; padding: 12px; }
+    #chart { flex: 1; min-height: 280px; background: #fff; border-radius: 8px; border: 1px solid var(--line); }
+    .stage:fullscreen { padding: 0; background: #fff; }
+    .stage:fullscreen #chart { border: 0; border-radius: 0; }
+
+    .section { margin-bottom: 20px; }
+    .section h3 { font-size: 15px; margin: 0 0 10px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .hint { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 6px 0 0; }
+
+    /* 数据表格 */
+    .table-wrap { overflow: auto; max-height: 52vh; border: 1px solid var(--line); border-radius: 6px; }
+    table.data { border-collapse: separate; border-spacing: 0; }
+    table.data th, table.data td { padding: 3px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); background: #fff; }
+    table.data thead th { position: sticky; top: 0; z-index: 2; background: #f8f9fb; }
+    table.data th:first-child, table.data td:first-child { position: sticky; left: 0; z-index: 1; background: #f8f9fb; }
+    table.data thead th:first-child { z-index: 3; color: var(--muted); font-weight: normal; font-size: 12px; padding: 0 8px; }
+    table.data input { border: 1px solid transparent; border-radius: 4px; padding: 4px 6px; width: 92px; }
+    table.data input:hover { border-color: var(--line); }
+    table.data td input[type=number] { text-align: right; }
+    table.data tr.current td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+    .cell-head { display: flex; align-items: center; gap: 2px; }
+    .cell-head .swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; margin-left: 4px; }
+    .del {
+      border: 0; background: transparent; color: #9ca3af;
+      padding: 0 4px; font-size: 15px; line-height: 1;
     }
-    #add-time-btn {
-      margin-top: 10px;
-      margin-bottom: 20px;
+    .del:hover { color: var(--danger); background: transparent; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+    .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+    .form-grid label.full { grid-column: 1 / -1; }
+    .form-grid label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
+    .form-grid label.check input { width: auto; }
+
+    /* 弹窗 */
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+    .modal.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 10px; width: 640px; max-width: 100%; max-height: 92vh; overflow: auto; padding: 18px 20px; }
+    .modal-box h3 { margin: 0 0 8px; }
+    .modal-box textarea { height: 200px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; white-space: pre; }
+    .modal-box pre { background: #f6f8fa; padding: 8px 10px; border-radius: 6px; font-size: 12px; margin: 4px 0 10px; overflow: auto; }
+    .formats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .formats div { font-size: 12px; color: var(--muted); }
+    .formats b { color: var(--text); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .error { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 6px; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      background: #111827; color: #fff; padding: 8px 14px; border-radius: 6px;
+      font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 2000;
     }
-    #file-input {
-      display: none;
-    }
-    .modal {
-      display: none;
-      position: fixed;
-      z-index: 1000;
-      left: 0;
-      top: 0;
-      width: 100%;
-      height: 100%;
-      background-color: rgba(0,0,0,0.5);
-    }
-    .modal-content {
-      background-color: #fefefe;
-      margin: 15% auto;
-      padding: 20px;
-      border-radius: 5px;
-      width: 80%;
-      max-width: 500px;
-    }
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 15px;
-    }
-    .modal-header h3 {
-      margin: 0;
-    }
-    .close {
-      color: #aaa;
-      font-size: 28px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .close:hover {
-      color: black;
-    }
-    
-    /* 简约标题样式 */
-    .panel-title {
-      font-size: 18px;
-      font-weight: bold;
-      margin-top: 0;
-      margin-bottom: 15px;
-      color: #333;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    
-    /* 响应式布局 */
-    @media (max-width: 768px) {
-      #input-panel {
-        max-height: 60vh;
-      }
-      #container {
-        height: calc(100% - 60vh);
-      }
-      .toggle-panel-btn {
-        bottom: 60vh;
-      }
+    .toast.show { opacity: .92; }
+
+    @media (max-width: 860px) {
+      .main { flex-direction: column; }
+      .stage { order: -1; flex: none; height: 55vh; padding: 8px; }
+      .panel { width: auto; border-right: 0; border-top: 1px solid var(--line); flex: 1; }
+      .formats { grid-template-columns: 1fr; }
+      .topbar .brand { display: none; }
+      .topbar .progress { order: 10; flex-basis: 100%; }
     }
   </style>
   <script defer src="https://stats.zmxx.online/stats.js" data-website-id="3158bdbc-a0a1-4bc7-bb48-430ed5b8c0bc"></script>
 </head>
-<body style="height: 100%; margin: 0">
-  <div class="container-wrapper">
-    <div id="container"></div>
-    <button id="toggle-panel-btn" class="toggle-panel-btn expanded"></button>
-    <div id="input-panel">
-      <div class="panel-title">
-        数据控制面板
-        <span id="collapse-icon"></span>
-      </div>
-      <div class="input-group" id="categories-group">
-        <label for="categories">类别名称（用逗号分隔）:</label>
-        <input type="text" id="categories" placeholder="A,B,C,D,E" value="A,B,C,D,E">
-      </div>
-      
-      <div class="input-group" id="data-input-group">
-        <label>数据值:</label>
-        <div id="data-rows"></div>
-        <button id="add-time-btn" class="secondary-btn">添加时间点</button>
-      </div>
-      
-      <div class="input-group">
-        <label for="update-interval">更新间隔（毫秒）:</label>
-        <input type="number" id="update-interval" value="3000" min="500">
-      </div>
-      
-      <div class="input-group">
-        <label for="max-bars">显示的最大条数:</label>
-        <input type="number" id="max-bars" value="3" min="1">
-      </div>
-      
-      <div class="input-group">
-        <label for="animation-duration">动画持续时间（毫秒）:</label>
-        <input type="number" id="animation-duration" value="3000" min="500">
-      </div>
-      
-      <div class="button-group">
-        <button id="apply-btn">应用数据</button>
-        <button id="start-btn">开始动画</button>
-        <button id="stop-btn">停止动画</button>
-        <button id="export-btn" class="data-btn">导出数据(CSV)</button>
-        <button id="import-btn" class="data-btn">导入数据(CSV)</button>
-        <input type="file" id="file-input" accept=".csv">
-      </div>
+<body>
+  <div class="topbar">
+    <span class="brand">动态条形图</span>
+    <button id="play-btn" class="primary" title="空格键">▶ 播放</button>
+    <button id="restart-btn" title="回到第一个时间点">⟲ 重新开始</button>
+    <div class="progress">
+      <input type="range" id="progress" min="0" max="0" value="0" step="1" aria-label="播放进度">
+      <span class="now" id="now-label"></span>
     </div>
+    <button id="record-btn" title="从头播放一遍并录制成视频">⏺ 录制视频</button>
+    <button id="png-btn" title="把当前画面保存为图片">保存图片</button>
+    <button id="fullscreen-btn">全屏</button>
+    <button id="panel-btn">隐藏面板</button>
   </div>
 
-  <!-- 导入提示模态框 -->
-  <div id="import-modal" class="modal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>导入数据格式说明</h3>
-        <span class="close">&times;</span>
-      </div>
-      <div class="modal-body">
-        <p>CSV文件格式应为：</p>
-        <ol>
-          <li>第一行：时间点名称</li>
-          <li>第二行：类别名称，用逗号分隔</li>
-          <li>后续行：每个时间点的数据，每行对应一个时间点</li>
-        </ol>
-        <p>示例：</p>
-        <pre>Time 1,Time 2,Time 3
-A,B,C,D,E
-100,150,200,120,80
-150,200,250,180,100
-200,250,300,220,150</pre>
-        <div style="margin-top: 20px; text-align: center;">
-          <button id="select-file-btn" class="data-btn">选择CSV文件</button>
+  <div class="main">
+    <aside class="panel" id="panel">
+      <div class="section">
+        <h3>数据</h3>
+        <div class="toolbar">
+          <button id="import-btn" class="primary">粘贴 / 导入数据</button>
+          <button id="export-btn">导出 CSV</button>
+          <button id="add-time-btn">+ 时间点</button>
+          <button id="add-cat-btn">+ 类别</button>
+          <button id="transpose-btn" title="把行和列对调">行列互换</button>
+          <button id="example-btn">示例数据</button>
+          <button id="clear-btn" class="danger">清空</button>
         </div>
+        <div class="table-wrap">
+          <table class="data" id="data-table"></table>
+        </div>
+        <p class="hint">每一行是一个时间点，每一列是一个类别。表头和第一列都可以直接改名。可以从 Excel 复制一块数据，直接粘贴到任意单元格。修改会自动保存在本浏览器中。</p>
+      </div>
+
+      <div class="section">
+        <h3>显示设置</h3>
+        <div class="form-grid">
+          <label class="full">图表标题
+            <input type="text" id="set-title" placeholder="可留空">
+          </label>
+          <label>每个时间点时长（毫秒）
+            <input type="number" id="set-step" min="100" step="100">
+          </label>
+          <label>只显示前 N 名
+            <input type="number" id="set-max" min="1" step="1">
+          </label>
+          <label>数值小数位
+            <input type="number" id="set-decimals" min="0" max="6" step="1">
+          </label>
+          <label>数值单位（如 万元、%）
+            <input type="text" id="set-unit" placeholder="可留空">
+          </label>
+          <label class="check full">
+            <input type="checkbox" id="set-loop"> 循环播放
+          </label>
+        </div>
+        <p class="hint">快捷键：空格 播放/暂停，← → 上一个/下一个时间点。录制视频会从头播放一遍，结束后自动下载（Chrome / Edge 为 WebM 或 MP4，Safari 为 MP4）。</p>
+      </div>
+    </aside>
+
+    <section class="stage" id="stage">
+      <div id="chart"></div>
+    </section>
+  </div>
+
+  <div class="modal" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <div class="modal-box">
+      <h3 id="import-title">粘贴或导入数据</h3>
+      <p class="hint" style="margin-top:0">从 Excel / WPS / 表格软件里复制整块数据粘贴到下面，或选择 CSV / TXT 文件（支持 UTF-8 和 GBK 编码）。会自动识别以下三种格式：</p>
+      <div class="formats">
+        <div><b>① 宽表（推荐）</b><br>首行是类别，首列是时间
+<pre>时间,中国,美国,日本
+2020,100,150,80
+2021,120,140,95</pre></div>
+        <div><b>② 宽表（转置）</b><br>首行是时间，首列是类别
+<pre>名称,2020,2021
+中国,100,120
+美国,150,140</pre></div>
+        <div><b>③ 长表</b><br>每行：时间, 类别, 数值
+<pre>时间,名称,数值
+2020,中国,100
+2020,美国,150</pre></div>
+      </div>
+      <p class="hint" style="margin:0 0 8px">空白单元格会沿用上一个时间点的数值。如果识别方向不对，导入后点“行列互换”即可。</p>
+      <textarea id="import-text" placeholder="在这里粘贴数据……"></textarea>
+      <div class="error" id="import-error"></div>
+      <div class="modal-actions">
+        <button id="choose-file-btn" style="margin-right:auto">选择文件…</button>
+        <input type="file" id="file-input" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
+        <button id="import-cancel">取消</button>
+        <button id="import-confirm" class="primary">导入</button>
       </div>
     </div>
   </div>
 
-  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
-  
-  <!-- Uncomment this line if you want to dataTool extension
-  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5/dist/extension/dataTool.min.js"></script>
-  -->
-  <!-- Uncomment this line if you want to use gl extension
-  <script type="text/javascript" src="https://echarts.apache.org/zh/js/vendors/echarts-gl/dist/echarts-gl.min.js"></script>
-  -->
-  <!-- Uncomment this line if you want to echarts-stat extension
-  <script type="text/javascript" src="https://echarts.apache.org/zh/js/vendors/echarts-stat/dist/ecStat.min.js"></script>
-  -->
-  <!-- Uncomment this line if you want to echarts-graph-modularity extension
-  <script type="text/javascript" src="https://echarts.apache.org/zh/js/vendors/echarts-graph-modularity/dist/echarts-graph-modularity.min.js"></script>
-  -->
-  <!-- Uncomment this line if you want to use map
-  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js"></script>
-  -->
-  <!-- Uncomment these two lines if you want to use bmap extension
-  <script type="text/javascript" src="https://api.map.baidu.com/api?v=3.0&ak=YOUR_API_KEY"></script>
-  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5/dist/extension/bmap.min.js"></script>
-  -->
+  <div class="toast" id="toast"></div>
 
-  <script type="text/javascript">
-    // DOM元素
-    const categoriesInput = document.getElementById('categories');
-    const updateIntervalInput = document.getElementById('update-interval');
-    const maxBarsInput = document.getElementById('max-bars');
-    const animationDurationInput = document.getElementById('animation-duration');
-    const applyBtn = document.getElementById('apply-btn');
-    const startBtn = document.getElementById('start-btn');
-    const stopBtn = document.getElementById('stop-btn');
-    const dataRows = document.getElementById('data-rows');
-    const addTimeBtn = document.getElementById('add-time-btn');
-    const exportBtn = document.getElementById('export-btn');
-    const importBtn = document.getElementById('import-btn');
-    const fileInput = document.getElementById('file-input');
-    const importModal = document.getElementById('import-modal');
-    const closeModalBtn = document.querySelector('.close');
-    const selectFileBtn = document.getElementById('select-file-btn');
-    const togglePanelBtn = document.getElementById('toggle-panel-btn');
-    const inputPanel = document.getElementById('input-panel');
-    const container = document.getElementById('container');
-    
-    // 图表初始化
-    var dom = document.getElementById('container');
-    var myChart = echarts.init(dom, null, {
-      renderer: 'canvas',
-      useDirtyRect: false
-    });
-    
-    // 数据和配置
-    let allData = []; // 存储所有时间点的数据
-    let categories = [];
-    let animationInterval;
-    let option;
-    let currentTimeIndex = 0;
-    
-    // 默认配置
-    let updateInterval = 3000;
-    let maxBars = 3;
-    let animationDuration = 3000;
-    
-    // 初始化函数
-    function initialize() {
-      // 设置默认类别和数据
-      loadExampleData();
-      
-      // 初始化图表
-      initChart();
-      
-      // 添加时间点按钮事件
-      addTimeBtn.addEventListener('click', addTimePoint);
+  <script src="vendor/echarts.min.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    const STORAGE_KEY = 'bar-race-chart:v2';
+    const PALETTE = [
+      '#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272',
+      '#fc8452', '#9a60b4', '#ea7ccc', '#2f4554', '#61a0a8', '#d48265',
+      '#749f83', '#ca8622', '#bda29a', '#6e7074', '#546570', '#c23531'
+    ];
+    const DEFAULT_SETTINGS = { stepMs: 1500, maxBars: 10, decimals: 0, unit: '', loop: false };
+
+    const $ = (id) => document.getElementById(id);
+    const el = {
+      chart: $('chart'), stage: $('stage'), table: $('data-table'),
+      play: $('play-btn'), restart: $('restart-btn'), progress: $('progress'), now: $('now-label'),
+      record: $('record-btn'), png: $('png-btn'), fullscreen: $('fullscreen-btn'), panelBtn: $('panel-btn'),
+      importBtn: $('import-btn'), exportBtn: $('export-btn'), addTime: $('add-time-btn'), addCat: $('add-cat-btn'),
+      transpose: $('transpose-btn'), example: $('example-btn'), clear: $('clear-btn'),
+      title: $('set-title'), step: $('set-step'), max: $('set-max'), decimals: $('set-decimals'), unit: $('set-unit'), loop: $('set-loop'),
+      modal: $('import-modal'), importText: $('import-text'), importError: $('import-error'),
+      chooseFile: $('choose-file-btn'), fileInput: $('file-input'), importCancel: $('import-cancel'), importConfirm: $('import-confirm'),
+      toast: $('toast')
+    };
+
+    // ---------- 状态 ----------
+    // values[t][c]：第 t 个时间点、第 c 个类别的数值
+    let state = loadState();
+    let frame = 0;
+    let playing = false;
+    let timer = null;
+    let recorder = null;
+    let onPlaybackEnd = null;
+
+    // ---------- 工具函数 ----------
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
-    
-    // 加载示例数据
-    function loadExampleData() {
-      // 设置类别
-      categories = ['中国', '美国', '日本', '英国', '德国'];
-      categoriesInput.value = categories.join(',');
-      
-      // 清除现有数据行
-      dataRows.innerHTML = '';
-      allData = [];
-      
-      // 设置时间点和数据
-      const timeLabels = ['2020年', '2021年', '2022年'];
-      const exampleData = [
-        [100, 150, 80, 70, 90],  // 2020年数据
-        [120, 140, 95, 85, 100], // 2021年数据
-        [150, 145, 110, 95, 120] // 2022年数据
-      ];
-      
-      // 创建时间点行
-      for (let i = 0; i < timeLabels.length; i++) {
-        const timeRow = document.createElement('div');
-        timeRow.className = 'data-row';
-        timeRow.dataset.time = i + 1;
-        
-        // 添加时间点标签
-        const timeLabel = document.createElement('div');
-        timeLabel.className = 'time-label';
-        const timeInput = document.createElement('input');
-        timeInput.type = 'text';
-        timeInput.className = 'time-input';
-        timeInput.value = timeLabels[i];
-        timeLabel.appendChild(timeInput);
-        
-        // 添加删除按钮
-        if (i > 0) {
-          const removeBtn = document.createElement('button');
-          removeBtn.className = 'remove-btn';
-          removeBtn.innerHTML = '&times;';
-          removeBtn.addEventListener('click', function() {
-            removeTimePoint(timeRow);
-          });
-          timeLabel.appendChild(removeBtn);
-        }
-        
-        timeRow.appendChild(timeLabel);
-        
-        // 为每个类别添加数据输入
-        const dataRow = [];
-        for (let j = 0; j < categories.length; j++) {
-          const dataCol = document.createElement('div');
-          dataCol.className = 'data-col';
-          
-          const input = document.createElement('input');
-          input.type = 'number';
-          input.className = 'data-input';
-          input.placeholder = `类别${categories[j]}的值`;
-          input.value = exampleData[i][j];
-          dataRow.push(exampleData[i][j]);
-          
-          dataCol.appendChild(input);
-          timeRow.appendChild(dataCol);
-        }
-        
-        dataRows.appendChild(timeRow);
-        
-        // 存储时间点数据
-        dataRow.timeLabel = timeLabels[i];
-        allData.push(dataRow);
-      }
+    function cleanNumText(s) {
+      return String(s == null ? '' : s).replace(/[,，\s]/g, '').replace(/%$/, '');
     }
-    
-    // 添加新的时间点
-    function addTimePoint() {
-      const timePoint = allData.length + 1;
-      const timeRow = document.createElement('div');
-      timeRow.className = 'data-row';
-      timeRow.dataset.time = timePoint;
-      
-      // 添加时间点标签
-      const timeLabel = document.createElement('div');
-      timeLabel.className = 'time-label';
-      const timeInput = document.createElement('input');
-      timeInput.type = 'text';
-      timeInput.className = 'time-input';
-      timeInput.placeholder = '时间点名称';
-      
-      // 根据已有时间点推测下一个时间点名称
-      if (allData.length > 0 && allData[allData.length-1].timeLabel) {
-        const lastLabel = allData[allData.length-1].timeLabel;
-        if (lastLabel.match(/\d+年/)) {
-          const year = parseInt(lastLabel.match(/(\d+)年/)[1]);
-          timeInput.value = `${year + 1}年`;
-        } else {
-          timeInput.value = `Time ${timePoint}`;
-        }
-      } else {
-        timeInput.value = `Time ${timePoint}`;
-      }
-      
-      timeLabel.appendChild(timeInput);
-      
-      // 添加删除按钮
-      if (timePoint > 1) {
-        const removeBtn = document.createElement('button');
-        removeBtn.className = 'remove-btn';
-        removeBtn.innerHTML = '&times;';
-        removeBtn.addEventListener('click', function() {
-          removeTimePoint(timeRow);
-        });
-        timeLabel.appendChild(removeBtn);
-      }
-      
-      timeRow.appendChild(timeLabel);
-      
-      // 为每个类别添加数据输入
-      categories.forEach((cat, index) => {
-        const dataCol = document.createElement('div');
-        dataCol.className = 'data-col';
-        
-        const input = document.createElement('input');
-        input.type = 'number';
-        input.className = 'data-input';
-        input.placeholder = `类别${cat}的值`;
-        input.value = Math.round(100 + Math.random() * 300 * timePoint); // 默认随机值递增
-        
-        dataCol.appendChild(input);
-        timeRow.appendChild(dataCol);
+    function isNum(s) {
+      const t = cleanNumText(s);
+      return t !== '' && /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t);
+    }
+    function toNum(s) {
+      if (typeof s === 'number') return Number.isFinite(s) ? s : 0;
+      return isNum(s) ? parseFloat(cleanNumText(s)) : 0;
+    }
+    function clampInt(v, min, max, fallback) {
+      const n = parseInt(v, 10);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+    function colorOf(i) { return PALETTE[i % PALETTE.length]; }
+    function fmt(v) {
+      const d = state.settings.decimals;
+      const n = Number(v) || 0;
+      return n.toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d }) + (state.settings.unit || '');
+    }
+    const compactFmt = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 });
+    function debounce(fn, ms) {
+      let h;
+      return function () { clearTimeout(h); h = setTimeout(fn, ms); };
+    }
+    function toast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add('show');
+      clearTimeout(toast._h);
+      toast._h = setTimeout(() => el.toast.classList.remove('show'), 2200);
+    }
+    function uniqueNames(names) {
+      const seen = new Map();
+      return names.map((raw) => {
+        const name = String(raw).trim() || '未命名';
+        const n = (seen.get(name) || 0) + 1;
+        seen.set(name, n);
+        return n === 1 ? name : `${name}(${n})`;
       });
-      
-      dataRows.appendChild(timeRow);
-      
-      // 添加新数据到allData
-      const newData = Array(categories.length).fill(0);
-      allData.push(newData);
     }
-    
-    // 移除时间点
-    function removeTimePoint(timeRow) {
-      const timeIndex = parseInt(timeRow.dataset.time) - 1;
-      timeRow.remove();
-      
-      // 更新剩余时间点的编号
-      const timeRows = dataRows.querySelectorAll('.data-row');
-      timeRows.forEach((row, index) => {
-        row.dataset.time = index + 1;
-        const timeInput = row.querySelector('.time-input');
-        if (timeInput.value.startsWith('Time ')) {
-          timeInput.value = `Time ${index + 1}`;
+    function lastIndex() { return Math.max(0, state.times.length - 1); }
+
+    // ---------- 数据持久化 ----------
+    function exampleState() {
+      const cats = ['杭州店', '上海店', '北京店', '深圳店', '成都店', '武汉店', '南京店', '西安店', '重庆店', '广州店'];
+      const base = [120, 160, 150, 115, 70, 90, 105, 60, 75, 140];
+      const growth = [0.06, 0.005, 0.015, 0.05, 0.10, 0.04, 0.025, 0.11, 0.08, 0.02];
+      const times = [];
+      for (let m = 1; m <= 12; m++) times.push(`2025年${m}月`);
+      const values = times.map((_, t) => cats.map((_, c) =>
+        Math.round(base[c] * Math.pow(1 + growth[c], t) * (1 + 0.07 * Math.sin(t * 0.9 + c * 1.7)))
+      ));
+      return {
+        title: '示例：各门店月销售额（演示数据）',
+        categories: cats,
+        times: times,
+        values: values,
+        settings: Object.assign({}, DEFAULT_SETTINGS, { unit: '万元' })
+      };
+    }
+    function normalize(s) {
+      const categories = uniqueNames(Array.isArray(s.categories) ? s.categories : []);
+      const times = (Array.isArray(s.times) ? s.times : []).map((t) => String(t));
+      const values = times.map((_, t) => categories.map((_, c) => toNum(s.values && s.values[t] ? s.values[t][c] : 0)));
+      const st = Object.assign({}, DEFAULT_SETTINGS, s.settings || {});
+      return {
+        title: typeof s.title === 'string' ? s.title : '',
+        categories, times, values,
+        settings: {
+          stepMs: clampInt(st.stepMs, 100, 60000, DEFAULT_SETTINGS.stepMs),
+          maxBars: clampInt(st.maxBars, 1, 200, DEFAULT_SETTINGS.maxBars),
+          decimals: clampInt(st.decimals, 0, 6, 0),
+          unit: String(st.unit || ''),
+          loop: !!st.loop
         }
-      });
-      
-      // 更新allData
-      allData.splice(timeIndex, 1);
+      };
     }
-    
-    // 根据类别名称更新表单
-    function updateFormFromCategories() {
-      categories = categoriesInput.value.split(',').map(cat => cat.trim());
-      
-      // 清除现有行
-      dataRows.innerHTML = '';
-      allData = [];
-      
-      // 重新添加时间点
-      addTimePoint();
-      addTimePoint();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const s = normalize(JSON.parse(raw));
+          if (s.categories.length && s.times.length) return s;
+        }
+      } catch (e) { /* 数据损坏时回退到示例 */ }
+      return exampleState();
     }
-    
-    // 从输入获取数据
-    function getDataFromInputs() {
-      allData = [];
-      const timeRows = dataRows.querySelectorAll('.data-row');
-      
-      timeRows.forEach(row => {
-        const inputs = row.querySelectorAll('.data-input');
-        const timeInput = row.querySelector('.time-input');
-        const timeLabel = timeInput.value;
-        
-        const dataRow = Array.from(inputs).map(input => parseInt(input.value) || 0);
-        dataRow.timeLabel = timeLabel; // 存储时间标签
-        
-        allData.push(dataRow);
-      });
-      
-      updateInterval = parseInt(updateIntervalInput.value) || 3000;
-      maxBars = parseInt(maxBarsInput.value) || 3;
-      animationDuration = parseInt(animationDurationInput.value) || 3000;
+    const saveState = debounce(() => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 存储满或被禁用 */ }
+    }, 400);
+
+    // ---------- 图表 ----------
+    const chart = echarts.init(el.chart, null, { renderer: 'canvas' });
+
+    function timeFontSize() {
+      const w = el.chart.clientWidth || 800;
+      return Math.round(Math.max(28, Math.min(84, w / 11)));
     }
-    
-    // 初始化图表
-    function initChart() {
-      // 确保有数据
-      if (allData.length === 0 || allData[0].length === 0) {
-        getDataFromInputs();
+    // ECharts 更新 graphic 时会整体替换 style，所以每次都给出完整样式
+    function timeLabelStyle(text) {
+      return {
+        text: text == null ? '' : String(text),
+        font: `bold ${timeFontSize()}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`,
+        fill: 'rgba(60, 60, 60, 0.28)'
+      };
+    }
+    function seriesData(t) {
+      const row = state.values[t] || [];
+      return state.categories.map((_, c) => ({ value: row[c] || 0, itemStyle: { color: colorOf(c) } }));
+    }
+    function renderChart() {
+      const s = state.settings;
+      if (!state.categories.length || !state.times.length) {
+        chart.setOption({
+          backgroundColor: '#ffffff',
+          title: { text: '暂无数据，请先添加类别和时间点', left: 'center', top: 'middle', textStyle: { color: '#9ca3af', fontWeight: 'normal' } }
+        }, { notMerge: true });
+        return;
       }
-      
-      option = {
+      frame = Math.min(frame, lastIndex());
+      const shown = Math.min(s.maxBars, state.categories.length);
+      chart.setOption({
+        backgroundColor: '#ffffff',
+        title: {
+          show: !!state.title,
+          text: state.title,
+          left: 24, top: 16,
+          textStyle: { fontSize: 20, fontWeight: 'bold', color: '#1f2328' }
+        },
+        grid: { top: state.title ? 64 : 28, left: 24, right: 96, bottom: 28, containLabel: true },
         xAxis: {
-          max: 'dataMax'
+          type: 'value',
+          max: 'dataMax',
+          axisLabel: { color: '#6b7280', formatter: (v) => compactFmt.format(v) },
+          splitLine: { lineStyle: { color: '#eef0f3' } }
         },
         yAxis: {
           type: 'category',
-          data: categories,
+          data: state.categories,
           inverse: true,
+          max: shown - 1,
           animationDuration: 300,
           animationDurationUpdate: 300,
-          max: maxBars - 1 // 只显示最大的几个条形
+          axisTick: { show: false },
+          axisLine: { show: false },
+          axisLabel: { fontSize: 14, color: '#374151', width: 120, overflow: 'truncate' }
         },
-        series: [
-          {
-            realtimeSort: true,
-            name: '数值',
-            type: 'bar',
-            data: allData[0],
-            label: {
-              show: true,
-              position: 'right',
-              valueAnimation: true
-            }
-          }
-        ],
-        legend: {
-          show: true
-        },
+        series: [{
+          id: 'bars',
+          type: 'bar',
+          realtimeSort: true,
+          data: seriesData(frame),
+          barCategoryGap: '22%',
+          itemStyle: { borderRadius: [0, 4, 4, 0] },
+          label: {
+            show: true,
+            position: 'right',
+            valueAnimation: true,
+            fontSize: 14,
+            color: '#1f2328',
+            fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
+            formatter: (p) => fmt(p.value)
+          },
+          animationDurationUpdate: s.stepMs,
+          animationEasingUpdate: 'linear'
+        }],
         animationDuration: 0,
-        animationDurationUpdate: animationDuration,
+        animationDurationUpdate: s.stepMs,
         animationEasing: 'linear',
         animationEasingUpdate: 'linear',
         graphic: {
-          elements: [
-            {
-              type: 'text',
-              right: 160,
-              bottom: 60,
-              style: {
-                text: allData[0].timeLabel || 'Time 1',
-                font: 'bolder 80px monospace',
-                fill: 'rgba(100, 100, 100, 0.25)'
-              },
-              z: 100
-            }
-          ]
+          elements: [{
+            id: 'time-label',
+            type: 'text',
+            right: 110,
+            bottom: 60,
+            z: -1, // 放在条形下方，不遮挡数值
+            silent: true,
+            style: timeLabelStyle(state.times[frame])
+          }]
         }
-      };
-      
-      myChart.setOption(option);
+      }, { notMerge: true });
+      syncProgress();
     }
-    
-    // 更新到下一个时间点
-    function updateToNextTime() {
-      currentTimeIndex = (currentTimeIndex + 1);
-      
-      // 检查是否到达最后一个时间点
-      if (currentTimeIndex >= allData.length) {
-        // 停止动画
-        stopAnimation();
+
+    // 切换到第 t 个时间点，duration 为过渡动画时长
+    function showFrame(t, duration) {
+      if (!state.times.length) return;
+      frame = Math.max(0, Math.min(t, lastIndex()));
+      chart.setOption({
+        animationDurationUpdate: duration,
+        series: [{ id: 'bars', data: seriesData(frame), animationDurationUpdate: duration }],
+        graphic: { elements: [{ id: 'time-label', style: timeLabelStyle(state.times[frame]) }] }
+      });
+      syncProgress();
+    }
+
+    function syncProgress() {
+      el.progress.max = String(lastIndex());
+      el.progress.value = String(frame);
+      el.now.textContent = state.times.length ? `${state.times[frame]}（${frame + 1}/${state.times.length}）` : '';
+      const rows = el.table.querySelectorAll('tbody tr');
+      rows.forEach((tr, i) => tr.classList.toggle('current', i === frame));
+    }
+
+    // ---------- 播放控制 ----------
+    function scheduleNext() {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!playing) return;
+        if (frame < lastIndex()) {
+          showFrame(frame + 1, state.settings.stepMs);
+          scheduleNext();
+        } else if (state.settings.loop && !recorder) {
+          showFrame(0, 0);
+          scheduleNext();
+        } else {
+          pause();
+          if (onPlaybackEnd) { const cb = onPlaybackEnd; onPlaybackEnd = null; cb(); }
+        }
+      }, state.settings.stepMs);
+    }
+    function play() {
+      if (state.times.length < 2) { toast('至少需要两个时间点才能播放'); return; }
+      if (frame >= lastIndex()) showFrame(0, 0);
+      playing = true;
+      updatePlayButton();
+      scheduleNext();
+    }
+    function pause() {
+      playing = false;
+      clearTimeout(timer);
+      updatePlayButton();
+    }
+    function togglePlay() { playing ? pause() : play(); }
+    function updatePlayButton() {
+      el.play.textContent = playing ? '❚❚ 暂停' : '▶ 播放';
+    }
+    function step(delta) {
+      pause();
+      showFrame(frame + delta, 400);
+    }
+
+    // ---------- 录制视频 ----------
+    function pickMimeType() {
+      const candidates = [
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      return candidates.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+    }
+    function startRecording() {
+      if (recorder) { stopRecording(true); return; }
+      const canvas = el.chart.querySelector('canvas');
+      if (!window.MediaRecorder || !canvas || !canvas.captureStream) {
+        alert('当前浏览器不支持录制，请使用最新版 Chrome、Edge 或 Safari。');
         return;
       }
-      
-      const timeData = allData[currentTimeIndex];
-      
-      myChart.setOption({
-        series: [
-          {
-            type: 'bar',
-            data: timeData
-          }
-        ],
-        graphic: {
-          elements: [
-            {
-              type: 'text',
-              style: {
-                text: timeData.timeLabel || `Time ${currentTimeIndex + 1}`
-              }
-            }
-          ]
-        }
-      });
-    }
-    
-    // 开始动画
-    function startAnimation() {
-      // 清除之前的定时器
-      stopAnimation();
-      
-      // 重置当前时间索引
-      currentTimeIndex = 0;
-      
-      // 显示第一个时间点
-      const timeData = allData[currentTimeIndex];
-      myChart.setOption({
-        series: [
-          {
-            type: 'bar',
-            data: timeData
-          }
-        ],
-        graphic: {
-          elements: [
-            {
-              type: 'text',
-              style: {
-                text: timeData.timeLabel || `Time ${currentTimeIndex + 1}`
-              }
-            }
-          ]
-        }
-      });
-      
-      // 设置定期更新
-      animationInterval = setInterval(function() {
-        updateToNextTime();
-      }, updateInterval);
-      
-      startBtn.disabled = true;
-      stopBtn.disabled = false;
-    }
-    
-    // 停止动画
-    function stopAnimation() {
-      if (animationInterval) {
-        clearInterval(animationInterval);
-        animationInterval = null;
+      if (state.times.length < 2) { toast('至少需要两个时间点才能录制'); return; }
+      pause();
+      showFrame(0, 0);
+      const mimeType = pickMimeType();
+      const stream = canvas.captureStream(30);
+      const chunks = [];
+      let rec;
+      try {
+        rec = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 8000000 } : undefined);
+      } catch (e) {
+        alert('无法开始录制：' + e.message);
+        return;
       }
-      
-      startBtn.disabled = false;
-      stopBtn.disabled = false;
-    }
-    
-    // 面板切换功能
-    function togglePanel() {
-      const isPanelVisible = inputPanel.style.display !== 'none';
-      
-      if (isPanelVisible) {
-        // 隐藏面板
-        inputPanel.style.display = 'none';
-        container.style.height = '100%';
-        togglePanelBtn.className = 'toggle-panel-btn collapsed';
-      } else {
-        // 显示面板
-        inputPanel.style.display = 'block';
-        container.style.height = 'calc(100% - 40vh)';
-        togglePanelBtn.className = 'toggle-panel-btn expanded';
-      }
-      
-      // 重新调整图表大小
-      setTimeout(() => {
-        myChart.resize();
-      }, 300);
-    }
-    
-    // 切换面板按钮点击事件
-    togglePanelBtn.addEventListener('click', togglePanel);
-    
-    // 事件监听
-    categoriesInput.addEventListener('change', updateFormFromCategories);
-    
-    applyBtn.addEventListener('click', function() {
-      getDataFromInputs();
-      initChart();
-      stopAnimation();
-    });
-    
-    startBtn.addEventListener('click', startAnimation);
-    stopBtn.addEventListener('click', stopAnimation);
-    
-    // 导出CSV数据
-    exportBtn.addEventListener('click', exportData);
-    
-    // 导入数据按钮点击事件
-    importBtn.addEventListener('click', function() {
-      importModal.style.display = 'block';
-    });
-    
-    // 选择文件按钮点击事件
-    selectFileBtn.addEventListener('click', function() {
-      fileInput.click();
-    });
-    
-    // 关闭模态框
-    closeModalBtn.addEventListener('click', function() {
-      importModal.style.display = 'none';
-    });
-    
-    // 点击模态框外部也可以关闭
-    window.addEventListener('click', function(event) {
-      if (event.target == importModal) {
-        importModal.style.display = 'none';
-      }
-    });
-    
-    // 文件选择事件
-    fileInput.addEventListener('change', function(e) {
-      importData(e);
-      importModal.style.display = 'none';
-    });
-    
-    // 导出数据为CSV
-    function exportData() {
-      // 获取最新的数据
-      getDataFromInputs();
-      
-      // 创建CSV内容
-      let csvContent = '';
-      
-      // 添加时间点行
-      const timeLabels = allData.map(data => data.timeLabel || '');
-      csvContent += timeLabels.join(',') + '\n';
-      
-      // 添加类别行
-      csvContent += categories.join(',') + '\n';
-      
-      // 添加数据行
-      for (let colIndex = 0; colIndex < categories.length; colIndex++) {
-        let rowValues = [];
-        for (let timeIndex = 0; timeIndex < allData.length; timeIndex++) {
-          rowValues.push(allData[timeIndex][colIndex] || 0);
-        }
-        csvContent += rowValues.join(',') + '\n';
-      }
-      
-      // 创建Blob对象
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      
-      // 创建下载链接
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.setAttribute('href', url);
-      link.setAttribute('download', 'bar_race_data.csv');
-      link.style.display = 'none';
-      document.body.appendChild(link);
-      
-      // 触发下载
-      link.click();
-      
-      // 清理
-      document.body.removeChild(link);
-    }
-    
-    // 导入CSV数据
-    function importData(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const contents = e.target.result;
-        const lines = contents.split('\n');
-        
-        if (lines.length < 3) {
-          alert('CSV格式不正确');
-          return;
-        }
-        
-        try {
-          // 解析时间点名称
-          const timeLabels = lines[0].split(',').map(label => label.trim()).filter(label => label);
-          
-          // 解析类别
-          const newCategories = lines[1].split(',').map(cat => cat.trim()).filter(cat => cat);
-          if (newCategories.length === 0) {
-            alert('没有找到有效的类别名称');
-            return;
-          }
-          
-          categoriesInput.value = newCategories.join(',');
-          categories = newCategories;
-          
-          // 清除现有数据行
-          dataRows.innerHTML = '';
-          allData = [];
-          
-          console.log(`导入数据: ${timeLabels.length} 个时间点, ${newCategories.length} 个类别`);
-          
-          // 为每个时间点创建输入行
-          for (let i = 0; i < timeLabels.length; i++) {
-            if (!timeLabels[i].trim()) continue;
-            
-            const dataRow = Array(newCategories.length).fill(0);
-            
-            // 创建UI行
-            const timeRow = document.createElement('div');
-            timeRow.className = 'data-row';
-            timeRow.dataset.time = i + 1;
-            
-            // 添加时间点标签
-            const timeLabel = document.createElement('div');
-            timeLabel.className = 'time-label';
-            const timeInput = document.createElement('input');
-            timeInput.type = 'text';
-            timeInput.className = 'time-input';
-            timeInput.value = timeLabels[i];
-            timeLabel.appendChild(timeInput);
-            
-            // 添加删除按钮
-            if (i > 0) {
-              const removeBtn = document.createElement('button');
-              removeBtn.className = 'remove-btn';
-              removeBtn.innerHTML = '&times;';
-              removeBtn.addEventListener('click', function() {
-                removeTimePoint(timeRow);
-              });
-              timeLabel.appendChild(removeBtn);
-            }
-            
-            timeRow.appendChild(timeLabel);
-            
-            // 为每个类别添加数据输入
-            for (let j = 0; j < newCategories.length; j++) {
-              const dataCol = document.createElement('div');
-              dataCol.className = 'data-col';
-              
-              const input = document.createElement('input');
-              input.type = 'number';
-              input.className = 'data-input';
-              
-              // 获取数据值 - CSV数据是按行排列的，第2+j行是类别j的所有时间点数据
-              if (j + 2 < lines.length) {
-                const values = lines[j + 2].split(',');
-                if (i < values.length) {
-                  const value = parseInt(values[i]) || 0;
-                  input.value = value;
-                  dataRow[j] = value;
-                } else {
-                  input.value = 0;
-                }
-              } else {
-                input.value = 0;
-              }
-              
-              dataCol.appendChild(input);
-              timeRow.appendChild(dataCol);
-            }
-            
-            dataRows.appendChild(timeRow);
-            
-            // 存储时间点数据
-            dataRow.timeLabel = timeLabels[i];
-            allData.push(dataRow);
-          }
-          
-          console.log('数据导入完成，应用到图表');
-          
-          // 应用数据到图表
-          getDataFromInputs();
-          initChart();
-          
-        } catch (err) {
-          console.error('导入数据时出错:', err);
-          alert('导入数据时出错: ' + err.message);
-        }
-        
-        // 清除文件输入值，以便再次选择同一个文件
-        fileInput.value = '';
+      recorder = rec;
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const cancelled = rec._cancelled;
+        recorder = null;
+        setRecordingUi(false);
+        if (cancelled || !chunks.length) { toast('已取消录制'); return; }
+        const type = rec.mimeType || mimeType || 'video/webm';
+        const ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+        downloadBlob(new Blob(chunks, { type }), `${fileBase()}.${ext}`);
+        toast('视频已生成并开始下载');
       };
-      reader.readAsText(file);
+      rec.start(250);
+      setRecordingUi(true);
+      onPlaybackEnd = () => setTimeout(() => { if (recorder === rec) rec.stop(); }, 1200);
+      setTimeout(() => { if (recorder === rec) play(); }, 400);
     }
-    
-    // 监听窗口大小变化
-    window.addEventListener('resize', function() {
-      myChart.resize();
+    function stopRecording(cancel) {
+      if (!recorder) return;
+      recorder._cancelled = !!cancel;
+      onPlaybackEnd = null;
+      pause();
+      recorder.stop();
+    }
+    function setRecordingUi(on) {
+      el.record.textContent = on ? '■ 停止录制' : '⏺ 录制视频';
+      el.record.classList.toggle('recording', on);
+      [el.play, el.restart, el.progress, el.importBtn, el.example, el.clear, el.transpose].forEach((b) => { b.disabled = on; });
+    }
+
+    // ---------- 导出 ----------
+    function fileBase() {
+      return (state.title || 'bar-race').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60);
+    }
+    function downloadBlob(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+    function csvCell(v) {
+      const s = String(v);
+      return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    function exportCsv() {
+      const lines = [['时间'].concat(state.categories).map(csvCell).join(',')];
+      state.times.forEach((t, i) => {
+        lines.push([csvCell(t)].concat(state.values[i].map((v) => String(v))).join(','));
+      });
+      // 加 BOM，Excel 打开中文不乱码
+      downloadBlob(new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), `${fileBase()}.csv`);
+    }
+    function exportPng() {
+      const url = chart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#fff' });
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${fileBase()}-${state.times[frame] || ''}.png`.replace(/[\\/:*?"<>|]/g, '_');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // ---------- 解析导入数据 ----------
+    function parseDelimited(text) {
+      text = text.replace(/^﻿/, '');
+      const firstLine = text.split(/\r?\n/).find((l) => l.trim()) || '';
+      let delim = ',';
+      if (firstLine.indexOf('\t') >= 0) delim = '\t';
+      else if (firstLine.indexOf(',') >= 0) delim = ',';
+      else if (firstLine.indexOf('，') >= 0) delim = '，';
+      else if (firstLine.indexOf(';') >= 0) delim = ';';
+
+      const rows = [];
+      let row = [], cell = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { cell += '"'; i++; } else inQuotes = false;
+          } else cell += ch;
+        } else if (ch === '"' && cell.trim() === '') {
+          inQuotes = true; cell = '';
+        } else if (ch === delim) {
+          row.push(cell); cell = '';
+        } else if (ch === '\n') {
+          row.push(cell); rows.push(row); row = []; cell = '';
+        } else if (ch !== '\r') {
+          cell += ch;
+        }
+      }
+      row.push(cell); rows.push(row);
+      return rows
+        .map((r) => r.map((c) => c.trim()))
+        .map((r) => { while (r.length && r[r.length - 1] === '') r.pop(); return r; })
+        .filter((r) => r.length);
+    }
+
+    function looksLikeTime(s) {
+      return /^(\d{1,4}\s*([年月日季周\-\/.:]|$|[QqHh]\d?)|[QqHh][1-4]\b|第.+[期季周月年天])/.test(String(s).trim());
+    }
+
+    function interpret(rows) {
+      if (rows.length < 2) throw new Error('至少需要两行数据');
+      const width = Math.max.apply(null, rows.map((r) => r.length));
+
+      // 长表：时间, 类别, 数值
+      if (width === 3) {
+        const body = rows.slice(isNum(rows[0][2]) ? 0 : 1);
+        const longHits = body.filter((r) => r.length === 3 && !isNum(r[1]) && isNum(r[2])).length;
+        if (body.length >= 2 && longHits >= body.length * 0.8) {
+          let times = [], cats = [];
+          const map = new Map();
+          body.forEach((r) => {
+            if (r.length < 3 || !isNum(r[2])) return;
+            if (times.indexOf(r[0]) < 0) times.push(r[0]);
+            if (cats.indexOf(r[1]) < 0) cats.push(r[1]);
+            map.set(r[0] + '\u0000' + r[1], toNum(r[2]));
+          });
+          if (times.every(isNum)) times = times.slice().sort((a, b) => toNum(a) - toNum(b));
+          const values = [];
+          times.forEach((t, ti) => {
+            values.push(cats.map((c, ci) => {
+              const key = t + '\u0000' + c;
+              if (map.has(key)) return map.get(key);
+              return ti > 0 ? values[ti - 1][ci] : 0;
+            }));
+          });
+          return { categories: cats, times, values };
+        }
+      }
+
+      // 旧版导出格式：第一行时间、第二行类别、之后每行是一个类别在各时间点的值
+      if (rows.length >= 3 &&
+          rows[0].every((c) => c && !isNum(c)) &&
+          rows[1].every((c) => c && !isNum(c)) &&
+          rows.slice(2).every((r) => r.every(isNum)) &&
+          rows.length - 2 === rows[1].length &&
+          rows[2].length <= rows[0].length) {
+        const times = rows[0];
+        const cats = rows[1];
+        const values = times.map((_, t) => cats.map((_, c) => toNum(rows[2 + c][t])));
+        return { categories: cats, times, values };
+      }
+
+      // 宽表：首行类别、首列时间（或其转置）
+      let grid = rows.map((r) => { const copy = r.slice(); while (copy.length < width) copy.push(''); return copy; });
+      const header = grid[0].slice(1);
+      const firstCol = grid.slice(1).map((r) => r[0]);
+      const headerIsTime = header.length > 0 && header.every((h) => h !== '' && (isNum(h) || looksLikeTime(h)));
+      const firstColIsTime = firstCol.every((v) => v !== '' && (isNum(v) || looksLikeTime(v)));
+      if (headerIsTime && !firstColIsTime) {
+        grid = grid[0].map((_, c) => grid.map((r) => r[c]));
+      }
+      const cats = grid[0].slice(1);
+      if (!cats.length) throw new Error('没有找到类别：第一行应为表头，从第二列开始是类别名称');
+      const body = grid.slice(1).filter((r) => r[0] !== '' || r.slice(1).some((c) => c !== ''));
+      if (!body.length) throw new Error('没有找到数据行');
+      const times = body.map((r, i) => r[0] || `时间点${i + 1}`);
+      const values = [];
+      body.forEach((r, ti) => {
+        values.push(cats.map((_, ci) => {
+          const raw = r[ci + 1];
+          if (raw === '' || raw == null || !isNum(raw)) return ti > 0 ? values[ti - 1][ci] : 0;
+          return toNum(raw);
+        }));
+      });
+      const numericCells = body.reduce((n, r) => n + r.slice(1).filter(isNum).length, 0);
+      if (!numericCells) throw new Error('没有识别到任何数值，请检查数据格式');
+      return { categories: cats, times, values };
+    }
+
+    function applyImported(data) {
+      pause();
+      // 替换示例数据时，一并清掉示例的标题和单位
+      if (state.title === exampleState().title) {
+        state.title = '';
+        state.settings.unit = '';
+        fillSettingsForm();
+      }
+      state.categories = uniqueNames(data.categories);
+      state.times = data.times.map(String);
+      state.values = data.values;
+      frame = 0;
+      afterStructureChange();
+      toast(`已导入 ${state.categories.length} 个类别 × ${state.times.length} 个时间点`);
+    }
+
+    function decodeFile(buf) {
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+      } catch (e) {
+        // Windows 版 Excel 导出的 CSV 常为 GBK 编码
+        try { return new TextDecoder('gb18030').decode(buf); } catch (e2) { return new TextDecoder('utf-8').decode(buf); }
+      }
+    }
+
+    // ---------- 数据表格 ----------
+    function renderTable() {
+      const cats = state.categories;
+      let html = '<thead><tr><th>时间 \\ 类别</th>';
+      cats.forEach((c, ci) => {
+        html += `<th><div class="cell-head"><span class="swatch" style="background:${colorOf(ci)}"></span>` +
+          `<input type="text" data-cat="${ci}" value="${escapeHtml(c)}" aria-label="类别名称">` +
+          `<button class="del" data-del-cat="${ci}" title="删除该类别">×</button></div></th>`;
+      });
+      html += '</tr></thead><tbody>';
+      state.times.forEach((t, ti) => {
+        html += `<tr${ti === frame ? ' class="current"' : ''}><td><div class="cell-head">` +
+          `<input type="text" data-time="${ti}" value="${escapeHtml(t)}" aria-label="时间点名称">` +
+          `<button class="del" data-del-time="${ti}" title="删除该时间点">×</button></div></td>`;
+        cats.forEach((_, ci) => {
+          html += `<td><input type="number" step="any" data-r="${ti}" data-c="${ci}" value="${state.values[ti][ci]}"></td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody>';
+      el.table.innerHTML = html;
+    }
+
+    function afterStructureChange() {
+      renderTable();
+      renderChart();
+      saveState();
+    }
+
+    const refreshFrame = debounce(() => { if (!playing) showFrame(frame, 300); }, 150);
+    const refreshChart = debounce(() => { renderChart(); }, 300);
+
+    el.table.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t.dataset.r != null) {
+        const r = +t.dataset.r, c = +t.dataset.c;
+        state.values[r][c] = toNum(t.value);
+        if (r === frame) refreshFrame();
+      } else if (t.dataset.cat != null) {
+        state.categories[+t.dataset.cat] = t.value;
+        refreshChart();
+      } else if (t.dataset.time != null) {
+        state.times[+t.dataset.time] = t.value;
+        if (+t.dataset.time === frame) refreshFrame();
+        syncProgress();
+      }
+      saveState();
     });
-    
-    // 初始化应用
-    initialize();
+    el.table.addEventListener('change', (e) => {
+      // 类别名称失焦后去重、去空
+      if (e.target.dataset.cat != null) {
+        const fixed = uniqueNames(state.categories);
+        if (fixed.some((n, i) => n !== state.categories[i])) {
+          state.categories = fixed;
+          renderTable();
+          toast('类别名称不能为空或重复，已自动调整');
+        }
+        renderChart();
+        saveState();
+      }
+    });
+    el.table.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.dataset.delCat != null) {
+        if (state.categories.length <= 1) { toast('至少保留一个类别'); return; }
+        const ci = +t.dataset.delCat;
+        state.categories.splice(ci, 1);
+        state.values.forEach((row) => row.splice(ci, 1));
+        afterStructureChange();
+      } else if (t.dataset.delTime != null) {
+        if (state.times.length <= 1) { toast('至少保留一个时间点'); return; }
+        const ti = +t.dataset.delTime;
+        state.times.splice(ti, 1);
+        state.values.splice(ti, 1);
+        if (frame >= state.times.length) frame = state.times.length - 1;
+        afterStructureChange();
+      } else if (t.tagName === 'INPUT' && t.dataset.r != null && !playing) {
+        // 点击某一行时，图表跳到该时间点
+        if (+t.dataset.r !== frame) showFrame(+t.dataset.r, 300);
+      }
+    });
+    // 从 Excel 粘贴一块数据到单元格
+    el.table.addEventListener('paste', (e) => {
+      const t = e.target;
+      if (t.dataset.r == null) return;
+      const text = (e.clipboardData || window.clipboardData).getData('text');
+      if (!/[\t\n]/.test(text.trim())) return;
+      e.preventDefault();
+      const rows = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map((l) => l.split('\t'));
+      const r0 = +t.dataset.r, c0 = +t.dataset.c;
+      rows.forEach((cells, i) => {
+        const r = r0 + i;
+        while (r >= state.times.length) addTimePoint(false);
+        cells.forEach((v, j) => {
+          const c = c0 + j;
+          if (c < state.categories.length && v.trim() !== '') state.values[r][c] = toNum(v);
+        });
+      });
+      afterStructureChange();
+      toast(`已粘贴 ${rows.length} 行`);
+    });
+
+    function nextTimeName() {
+      const last = state.times[state.times.length - 1];
+      if (last == null) return '时间点1';
+      const m = String(last).match(/^(.*?)(\d+)(\D*)$/);
+      if (m) return m[1] + (parseInt(m[2], 10) + 1) + m[3];
+      return `时间点${state.times.length + 1}`;
+    }
+    function addTimePoint(render = true) {
+      const prev = state.values[state.values.length - 1];
+      state.times.push(nextTimeName());
+      state.values.push(prev ? prev.slice() : state.categories.map(() => 0));
+      if (render) {
+        afterStructureChange();
+        const wrap = el.table.parentElement;
+        wrap.scrollTop = wrap.scrollHeight;
+      }
+    }
+    function addCategory() {
+      const names = new Set(state.categories);
+      let i = state.categories.length + 1;
+      while (names.has(`类别${i}`)) i++;
+      state.categories.push(`类别${i}`);
+      state.values.forEach((row) => row.push(0));
+      if (!state.times.length) { state.times.push('时间点1'); state.values.push(state.categories.map(() => 0)); }
+      afterStructureChange();
+      const wrap = el.table.parentElement;
+      wrap.scrollLeft = wrap.scrollWidth;
+    }
+    function transpose() {
+      pause();
+      const oldCats = state.categories, oldTimes = state.times, oldVals = state.values;
+      state.categories = uniqueNames(oldTimes);
+      state.times = oldCats.slice();
+      state.values = oldCats.map((_, c) => oldTimes.map((_, t) => oldVals[t][c]));
+      frame = 0;
+      afterStructureChange();
+      toast('已行列互换');
+    }
+
+    // ---------- 设置 ----------
+    function fillSettingsForm() {
+      el.title.value = state.title;
+      el.step.value = state.settings.stepMs;
+      el.max.value = state.settings.maxBars;
+      el.decimals.value = state.settings.decimals;
+      el.unit.value = state.settings.unit;
+      el.loop.checked = state.settings.loop;
+    }
+    function readSettingsForm() {
+      state.title = el.title.value;
+      state.settings.stepMs = clampInt(el.step.value, 100, 60000, state.settings.stepMs);
+      state.settings.maxBars = clampInt(el.max.value, 1, 200, state.settings.maxBars);
+      state.settings.decimals = clampInt(el.decimals.value, 0, 6, state.settings.decimals);
+      state.settings.unit = el.unit.value;
+      state.settings.loop = el.loop.checked;
+      renderChart();
+      saveState();
+    }
+    const readSettingsDebounced = debounce(readSettingsForm, 300);
+    [el.title, el.step, el.max, el.decimals, el.unit].forEach((inp) => {
+      inp.addEventListener('input', readSettingsDebounced);
+      inp.addEventListener('change', () => { readSettingsForm(); fillSettingsForm(); });
+    });
+    el.loop.addEventListener('change', readSettingsForm);
+
+    // ---------- 导入弹窗 ----------
+    function openImport() {
+      el.importError.textContent = '';
+      el.modal.classList.add('open');
+      setTimeout(() => el.importText.focus(), 30);
+    }
+    function closeImport() { el.modal.classList.remove('open'); }
+    function importFromText(text) {
+      try {
+        const data = interpret(parseDelimited(text));
+        applyImported(data);
+        closeImport();
+        el.importText.value = '';
+      } catch (err) {
+        el.importError.textContent = '导入失败：' + err.message;
+      }
+    }
+    el.importBtn.addEventListener('click', openImport);
+    el.importCancel.addEventListener('click', closeImport);
+    el.modal.addEventListener('click', (e) => { if (e.target === el.modal) closeImport(); });
+    el.importConfirm.addEventListener('click', () => {
+      if (!el.importText.value.trim()) { el.importError.textContent = '请先粘贴数据或选择文件'; return; }
+      importFromText(el.importText.value);
+    });
+    el.chooseFile.addEventListener('click', () => el.fileInput.click());
+    el.fileInput.addEventListener('change', () => {
+      const file = el.fileInput.files[0];
+      if (!file) return;
+      if (/\.(xlsx?|numbers)$/i.test(file.name)) {
+        el.importError.textContent = '暂不支持直接读取 Excel 文件，请在 Excel 中“另存为 CSV”，或直接复制表格内容粘贴到上面。';
+        el.fileInput.value = '';
+        return;
+      }
+      file.arrayBuffer().then((buf) => {
+        const text = decodeFile(buf);
+        el.importText.value = text;
+        importFromText(text);
+      }).catch((err) => { el.importError.textContent = '读取文件失败：' + err.message; })
+        .finally(() => { el.fileInput.value = ''; });
+    });
+
+    // ---------- 其他按钮 ----------
+    el.play.addEventListener('click', togglePlay);
+    el.restart.addEventListener('click', () => { pause(); showFrame(0, 0); });
+    el.progress.addEventListener('input', () => { pause(); showFrame(+el.progress.value, 300); });
+    el.record.addEventListener('click', startRecording);
+    el.png.addEventListener('click', exportPng);
+    el.exportBtn.addEventListener('click', exportCsv);
+    el.addTime.addEventListener('click', () => addTimePoint(true));
+    el.addCat.addEventListener('click', addCategory);
+    el.transpose.addEventListener('click', transpose);
+    el.example.addEventListener('click', () => {
+      if (!confirm('加载示例数据会覆盖当前表格中的数据，确定吗？')) return;
+      pause();
+      state = exampleState();
+      frame = 0;
+      fillSettingsForm();
+      afterStructureChange();
+    });
+    el.clear.addEventListener('click', () => {
+      if (!confirm('确定清空所有数据吗？此操作无法撤销（可以先导出 CSV 备份）。')) return;
+      pause();
+      state.title = '';
+      state.categories = ['类别1', '类别2', '类别3'];
+      state.times = ['时间点1', '时间点2'];
+      state.values = [[0, 0, 0], [0, 0, 0]];
+      frame = 0;
+      fillSettingsForm();
+      afterStructureChange();
+    });
+    el.panelBtn.addEventListener('click', () => {
+      const hidden = document.body.classList.toggle('panel-hidden');
+      el.panelBtn.textContent = hidden ? '显示面板' : '隐藏面板';
+    });
+    el.fullscreen.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (el.stage.requestFullscreen) el.stage.requestFullscreen();
+      else toast('当前浏览器不支持全屏');
+    });
+    document.addEventListener('fullscreenchange', () => {
+      el.fullscreen.textContent = document.fullscreenElement ? '退出全屏' : '全屏';
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (el.modal.classList.contains('open')) {
+        if (e.key === 'Escape') closeImport();
+        return;
+      }
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
+      if (recorder) return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+    });
+
+    // 图表区域尺寸变化时自适应
+    const resize = debounce(() => {
+      chart.resize();
+      if (!state.categories.length || !state.times.length) return;
+      chart.setOption({ graphic: { elements: [{ id: 'time-label', style: timeLabelStyle(state.times[frame]) }] } });
+    }, 80);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(el.chart);
+    else window.addEventListener('resize', resize);
+
+    // ---------- 启动 ----------
+    fillSettingsForm();
+    renderTable();
+    renderChart();
+    updatePlayButton();
+
+    // 供调试使用
+    window.__barRace = { get state() { return state; }, parseDelimited, interpret };
+  })();
   </script>
 </body>
 </html>
